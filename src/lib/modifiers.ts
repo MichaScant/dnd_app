@@ -25,6 +25,7 @@ export const TARGET_OPTIONS: ModTarget[] = [
   "speed",
   "jump",
   "advantage",
+  "spellSlot",
 ];
 
 /** Expand any { stat: "all" } draft into one entry per ability score. */
@@ -46,6 +47,7 @@ export function expandMods(mods: DraftMod[]): StatModifier[] {
         op: m.op,
         plusStat: m.plusStat,
         advantage: m.advantage,
+        spellLevel: m.spellLevel,
       });
     }
   }
@@ -85,5 +87,7 @@ export function modifierLabel(m: StatModifier): string {
       return m.op === "mult" ? `Jump ×${m.delta}` : `Jump ${sign}`;
     case "advantage":
       return `${m.advantage === "disadvantage" ? "Disadv" : "Adv"}: ${m.note || "roll"}`;
+    case "spellSlot":
+      return `L${m.spellLevel ?? 1} slot ${sign}`;
   }
 }

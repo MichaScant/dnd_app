@@ -771,6 +771,10 @@ export const sumSaveBonus = (effects: Effect[], stat: StatKey): number =>
 export const sumSkillBonus = (effects: Effect[], skill: string): number =>
   sumWhere(effects, (m) => m.target === "skill" && m.skill === skill);
 
+/** Extra spell slots of a given tier granted by active effects (buffs/debuffs). */
+export const grantedSlots = (effects: Effect[], level: number): number =>
+  sumWhere(effects, (m) => m.target === "spellSlot" && m.spellLevel === level);
+
 /** Product of ×multipliers for a movement target from active spells/gear
  *  (e.g. Haste ×2 on speed, the Jump spell ×3 on jump). */
 export const effectMult = (

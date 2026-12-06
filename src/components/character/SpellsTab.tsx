@@ -1,7 +1,12 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { Character, HomebrewSpell } from "@/lib/types";
-import { useStore, concentrationCount } from "@/lib/store";
+import {
+  useStore,
+  concentrationCount,
+  activeEffects,
+  grantedSlots,
+} from "@/lib/store";
 import { SpellForm } from "@/components/character/SpellForm";
 import { SpellCard } from "@/components/character/SpellCard";
 import { SpellSlotTracker } from "@/components/character/SpellSlotTracker";
@@ -42,6 +47,8 @@ export function SpellsTab({ c }: { c: Character }) {
   const [sortAlpha, setSortAlpha] = useState(false);
 
   const spellSlots = Array.isArray(c.spellSlots) ? c.spellSlots : [];
+  // Active buffs/debuffs + gear, used to fold buff-granted slots into totals.
+  const allEffects = activeEffects(c);
 
   const max = c.concentrationMax ?? 1;
   const activeConcentration = c.effects.filter((e) => e.concentration);
@@ -61,12 +68,12 @@ export function SpellsTab({ c }: { c: Character }) {
    *  Returns the resource name (and whether the pool ran short) for messaging. */
   const spendCost = (s: HomebrewSpell) => {
     const cost = s.resourceCost;
-    const rId = s.resourceId; 
-    
+    const rId = s.resourceId;
+
     if (!rId || !cost) return null;
-    
+
     const r = (c.resources ?? []).find((x) => x.id === rId);
-    if (!r) return null; 
+    if (!r) return null;
 
     updateResource(c.id, r.id, { current: Math.max(0, r.current - cost) });
     return { name: r.name, short: r.current < cost, cost };
@@ -79,15 +86,15 @@ export function SpellsTab({ c }: { c: Character }) {
    */
   const spendSlot = (s: HomebrewSpell) => {
     if (s.level < 1 || s.resourceId) return;
-    
+
     const tiers = spellSlots.filter((t) => t.level === s.level);
     if (tiers.length === 0) return;
     const openSlots = tiers.find((slot) => slot.used < slot.total);
     if (!openSlots) {
-      toast.warning(`No level-${s.level} slots left`); 
-      return; 
+      toast.warning(`No level-${s.level} slots left`);
+      return;
     }
-    
+
     updateSpellSlotTier(c.id, openSlots.id, { used: openSlots.used + 1 });
     return `Used a level-${s.level} slot`;
   };
@@ -104,7 +111,7 @@ export function SpellsTab({ c }: { c: Character }) {
       (m) =>
         m.target !== "speed" && m.target !== "jump" && m.target !== "advantage",
     );
-    
+
     const createsEffect =
       !!s.concentration ||
       otherMods.length > 0 ||
@@ -295,14 +302,13 @@ export function SpellsTab({ c }: { c: Character }) {
         ]
       : []),
   ].filter((sec) => sec.spells.length > 0);
-  // Tiers shown in the Prepared list: any level you have a prepared spell at
-  // (unfiltered, so the layout is stable while searching) or already have slots
-  // for. Slots live inline above that level's prepared spells.
+  // Levels shown in the Prepared list — any tier you have a prepared spell at
+  // (unfiltered, so the layout stays stable while searching). Slots now live in
+  // their own always-on section below, not inline here.
   const preparedLevels = [
-    ...new Set([
-      ...c.spells.filter((s) => s.level >= 1 && s.prepared).map((s) => s.level),
-      ...spellSlots.map((t) => t.level),
-    ]),
+    ...new Set(
+      c.spells.filter((s) => s.level >= 1 && s.prepared).map((s) => s.level),
+    ),
   ].sort((a, b) => a - b);
 
   // Slot trackers for one spell level, plus an "add another pool" button.
@@ -397,7 +403,35 @@ export function SpellsTab({ c }: { c: Character }) {
         onDone={() => setEditing(null)}
       />
 
-      {c.spells.length === 0 && spellSlots.length === 0 ? (
+      {/* Spell Slots — always listed (levels 1-9); slots granted by active
+          buffs/debuffs are folded in live. */}
+      <CollapsibleCard
+        storageId="spell-slots"
+        className="grimoire-card p-5"
+        titleClassName="font-display text-sm uppercase tracking-widest text-primary"
+        title="Spell Slots"
+      >
+        <div className="space-y-3">
+          {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((lvl) => {
+            const granted = grantedSlots(allEffects, lvl);
+            return (
+              <div key={lvl}>
+                <div className="flex items-center gap-2 text-[11px] uppercase tracking-wider text-muted-foreground mb-1">
+                  {levelLabel(lvl)}
+                  {granted > 0 && (
+                    <span className="text-primary normal-case tracking-normal">
+                      +{granted} from active effects
+                    </span>
+                  )}
+                </div>
+                {renderSlots(lvl)}
+              </div>
+            );
+          })}
+        </div>
+      </CollapsibleCard>
+
+      {c.spells.length === 0 ? (
         <div className="grimoire-card p-12 text-center text-muted-foreground italic">
           The spellbook is empty. Scribe your first incantation above.
         </div>
@@ -505,9 +539,8 @@ export function SpellsTab({ c }: { c: Character }) {
                       <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-2">
                         {levelLabel(lvl)}
                       </div>
-                      {renderSlots(lvl)}
                       {ordered.length > 0 && (
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                           {ordered.map(renderCard)}
                         </div>
                       )}

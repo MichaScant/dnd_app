@@ -168,7 +168,8 @@ export type ModTarget =
   | "bonusAction"
   | "speed"
   | "jump"
-  | "advantage";
+  | "advantage"
+  | "spellSlot";
 
 export const MOD_TARGET_LABELS: Record<ModTarget, string> = {
   stat: "Ability Score",
@@ -184,6 +185,7 @@ export const MOD_TARGET_LABELS: Record<ModTarget, string> = {
   speed: "Speed",
   jump: "Jump",
   advantage: "Advantage",
+  spellSlot: "Spell Slots",
 };
 
 export interface StatModifier {
@@ -195,6 +197,7 @@ export interface StatModifier {
   op?: "add" | "set" | "mult"; // "set" overrides AC; "mult" multiplies speed; default "add"
   plusStat?: StatKey; // for op="set" on AC: value = delta + modifier(plusStat), e.g. Mage Armor 13+DEX
   advantage?: "advantage" | "disadvantage"; // for target="advantage"; note holds what it applies to
+  spellLevel?: number; // for target="spellSlot": which tier (1-9); delta = how many slots
 }
 
 export const SKILL_ABILITY: Record<string, StatKey> = {

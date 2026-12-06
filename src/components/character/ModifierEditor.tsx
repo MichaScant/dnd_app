@@ -200,6 +200,22 @@ export function ModifierEditor({
                 </>
               )}
 
+              {target === "spellSlot" && (
+                <select
+                  value={m.spellLevel ?? 1}
+                  onChange={(e) =>
+                    updateMod(i, { spellLevel: +e.target.value || 1 })
+                  }
+                  className={ME_SELECT}
+                >
+                  {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((lvl) => (
+                    <option key={lvl} value={lvl}>
+                      Level {lvl}
+                    </option>
+                  ))}
+                </select>
+              )}
+
               {target !== "advantage" && (
                 <Input
                   type="number"
