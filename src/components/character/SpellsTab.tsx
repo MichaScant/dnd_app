@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import { Character, HomebrewSpell } from "@/lib/types";
 import {
@@ -47,8 +47,22 @@ export function SpellsTab({ c }: { c: Character }) {
   const [sortAlpha, setSortAlpha] = useState(false);
 
   const spellSlots = Array.isArray(c.spellSlots) ? c.spellSlots : [];
-  // Active buffs/debuffs + gear, used to fold buff-granted slots into totals.
+  // Active buffs/debuffs + gear, used to floor slot totals at the granted amount.
   const allEffects = activeEffects(c);
+
+  // If a buff grants slots at a level with no pool yet, add one automatically so
+  // the granted (floored) slots show up and can be spent. Guarded, so it only
+  // fires once per level and settles immediately.
+  useEffect(() => {
+    for (let lvl = 1; lvl <= 9; lvl++) {
+      if (
+        grantedSlots(allEffects, lvl) > 0 &&
+        !spellSlots.some((t) => t.level === lvl)
+      ) {
+        addSpellSlotTier(c.id, lvl);
+      }
+    }
+  });
 
   const max = c.concentrationMax ?? 1;
   const activeConcentration = c.effects.filter((e) => e.concentration);
@@ -314,15 +328,17 @@ export function SpellsTab({ c }: { c: Character }) {
   // Slot trackers for one spell level, plus an "add another pool" button.
   const renderSlots = (lvl: number) => {
     const tiers = spellSlots.filter((t) => t.level === lvl);
+    const granted = grantedSlots(allEffects, lvl);
     return (
       <div className="space-y-2">
-        {tiers.map((t) => (
+        {tiers.map((t, idx) => (
           <SpellSlotTracker
             key={t.id}
             level={lvl}
             total={t.total}
             used={t.used}
             type={t.type ?? ""}
+            minTotal={idx === 0 ? granted : 0}
             onChangeTotal={(n) => updateSpellSlotTier(c.id, t.id, { total: n })}
             onChangeUsed={(n) => updateSpellSlotTier(c.id, t.id, { used: n })}
             onChangeType={(ty) => updateSpellSlotTier(c.id, t.id, { type: ty })}
@@ -412,22 +428,14 @@ export function SpellsTab({ c }: { c: Character }) {
         title="Spell Slots"
       >
         <div className="space-y-3">
-          {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((lvl) => {
-            const granted = grantedSlots(allEffects, lvl);
-            return (
-              <div key={lvl}>
-                <div className="flex items-center gap-2 text-[11px] uppercase tracking-wider text-muted-foreground mb-1">
-                  {levelLabel(lvl)}
-                  {granted > 0 && (
-                    <span className="text-primary normal-case tracking-normal">
-                      +{granted} from active effects
-                    </span>
-                  )}
-                </div>
-                {renderSlots(lvl)}
+          {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((lvl) => (
+            <div key={lvl}>
+              <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-1">
+                {levelLabel(lvl)}
               </div>
-            );
-          })}
+              {renderSlots(lvl)}
+            </div>
+          ))}
         </div>
       </CollapsibleCard>
 

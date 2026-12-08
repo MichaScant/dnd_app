@@ -24,6 +24,7 @@ export function SpellSlotTracker({
   total,
   used,
   type,
+  minTotal = 0,
   onChangeTotal,
   onChangeUsed,
   onChangeType,
@@ -33,14 +34,17 @@ export function SpellSlotTracker({
   total: number;
   used: number;
   type: string;
+  minTotal?: number; // floor on the total — slots guaranteed by active buffs
   onChangeTotal: (total: number) => void;
   onChangeUsed: (used: number) => void;
   onChangeType: (type: string) => void;
   onRemove: () => void;
 }) {
+  // Buffs can guarantee a minimum; the shown total never drops below it.
+  const effectiveTotal = Math.max(total, minTotal);
   const setUsedTo = (n: number) =>
-    onChangeUsed(Math.max(0, Math.min(total, n)));
-  const remaining = Math.max(0, total - used);
+    onChangeUsed(Math.max(0, Math.min(effectiveTotal, n)));
+  const remaining = Math.max(0, effectiveTotal - used);
 
   // "Custom" holds a homebrew class name that isn't one of the standard casters.
   const [customMode, setCustomMode] = useState(
@@ -86,10 +90,10 @@ export function SpellSlotTracker({
         </span>
       </div>
 
-      {total > 0 ? (
+      {effectiveTotal > 0 ? (
         <>
           <div className="flex items-center gap-1">
-            {Array.from({ length: total }).map((_, i) => {
+            {Array.from({ length: effectiveTotal }).map((_, i) => {
               const filled = i < used;
               return (
                 <button
@@ -110,7 +114,8 @@ export function SpellSlotTracker({
             })}
           </div>
           <span className="text-[11px] tabular-nums text-muted-foreground">
-            {used}/{total} used · {remaining} left
+            {used}/{effectiveTotal} used · {remaining} left
+            {minTotal > 0 ? ` · min ${minTotal} (buffs)` : ""}
           </span>
         </>
       ) : (
@@ -123,9 +128,11 @@ export function SpellSlotTracker({
         Total
         <Input
           type="number"
-          min={0}
-          value={total}
-          onChange={(e) => onChangeTotal(Math.max(0, +e.target.value || 0))}
+          min={minTotal}
+          value={effectiveTotal}
+          onChange={(e) =>
+            onChangeTotal(Math.max(minTotal, +e.target.value || 0))
+          }
           className="h-7 w-14 text-center"
           aria-label={`${ordinal(level)}-level slot total`}
         />
@@ -142,15 +149,18 @@ export function SpellSlotTracker({
         </button>
       )}
 
-      <button
-        type="button"
-        onClick={onRemove}
-        className="text-muted-foreground hover:text-destructive"
-        aria-label="Remove this slot group"
-        title="Remove this slot group"
-      >
-        <Trash2 className="h-3.5 w-3.5" />
-      </button>
+      {/* A buff-floored pool can't be removed while the buff is active. */}
+      {minTotal === 0 && (
+        <button
+          type="button"
+          onClick={onRemove}
+          className="text-muted-foreground hover:text-destructive"
+          aria-label="Remove this slot group"
+          title="Remove this slot group"
+        >
+          <Trash2 className="h-3.5 w-3.5" />
+        </button>
+      )}
     </div>
   );
 }
