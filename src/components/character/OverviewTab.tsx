@@ -206,11 +206,13 @@ export function OverviewTab({ c }: { c: Character }) {
               onCommit={(v) => update(c.id, { maxHp: v })}
             />
           </div>
-          <DamageInput
-            hp={c.hp}
-            maxHp={c.maxHp}
-            onChange={(v) => update(c.id, { hp: v })}
-          />
+          <div className="mt-2 flex justify-center">
+            <DamageInput
+              hp={c.hp}
+              maxHp={c.maxHp}
+              onChange={(v) => update(c.id, { hp: v })}
+            />
+          </div>
         </VitalCard>
         <VitalCard icon={<Shield className="h-4 w-4" />} label="Armor Class">
           {(() => {
