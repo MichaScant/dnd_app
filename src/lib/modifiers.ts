@@ -48,6 +48,7 @@ export function expandMods(mods: DraftMod[]): StatModifier[] {
         plusStat: m.plusStat,
         advantage: m.advantage,
         spellLevel: m.spellLevel,
+        formula: m.formula,
       });
     }
   }
@@ -57,7 +58,13 @@ export function expandMods(mods: DraftMod[]): StatModifier[] {
 /** Short human label for a committed modifier, used for chips. */
 export function modifierLabel(m: StatModifier): string {
   const target = m.target ?? "stat";
-  const sign = m.delta >= 0 ? `+${m.delta}` : `${m.delta}`;
+  // A still-unresolved formula modifier shows its expression; once active it's
+  // resolved to a number (formula stripped) and shows the numeric delta.
+  const sign = m.formula
+    ? `ƒ ${m.formula}`
+    : m.delta >= 0
+      ? `+${m.delta}`
+      : `${m.delta}`;
   switch (target) {
     case "stat":
       return `${(STAT_LABELS[m.stat ?? "str"] ?? "STR").slice(0, 3).toUpperCase()} ${sign}`;

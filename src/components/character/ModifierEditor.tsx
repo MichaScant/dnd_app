@@ -216,18 +216,47 @@ export function ModifierEditor({
                 </select>
               )}
 
+              {target !== "advantage" &&
+                (m.formula != null ? (
+                  <Input
+                    value={m.formula}
+                    onChange={(e) => updateMod(i, { formula: e.target.value })}
+                    placeholder="(20 - int) * 4"
+                    className="flex-1 min-w-[10rem] font-mono text-xs"
+                  />
+                ) : (
+                  <Input
+                    type="number"
+                    value={m.delta}
+                    onChange={(e) =>
+                      updateMod(i, { delta: +e.target.value || 0 })
+                    }
+                    className="w-24 text-center"
+                    placeholder={
+                      m.op === "set" ? "AC" : m.op === "mult" ? "×" : "±"
+                    }
+                  />
+                ))}
+              {/* ƒ toggles this amount between a fixed number and a formula. */}
               {target !== "advantage" && (
-                <Input
-                  type="number"
-                  value={m.delta}
-                  onChange={(e) =>
-                    updateMod(i, { delta: +e.target.value || 0 })
+                <button
+                  type="button"
+                  title={
+                    m.formula != null
+                      ? "Use a fixed number"
+                      : "Use a formula (vars: str, dex, con, int, wis, cha, level, pb; +mod e.g. intmod)"
                   }
-                  className="w-24 text-center"
-                  placeholder={
-                    m.op === "set" ? "AC" : m.op === "mult" ? "×" : "±"
+                  onClick={() =>
+                    updateMod(i, { formula: m.formula != null ? undefined : "" })
                   }
-                />
+                  className={`h-9 px-2 rounded-md border text-sm italic shrink-0 ${
+                    m.formula != null
+                      ? "border-primary text-primary"
+                      : "border-border text-muted-foreground hover:text-primary"
+                  }`}
+                >
+                  ƒ
+                </button>
               )}
               <Button
                 type="button"

@@ -198,6 +198,7 @@ export interface StatModifier {
   plusStat?: StatKey; // for op="set" on AC: value = delta + modifier(plusStat), e.g. Mage Armor 13+DEX
   advantage?: "advantage" | "disadvantage"; // for target="advantage"; note holds what it applies to
   spellLevel?: number; // for target="spellSlot": which tier (1-9); delta = how many slots
+  formula?: string; // when set, delta is computed from this expression (e.g. "(20 - int) * 4")
 }
 
 export const SKILL_ABILITY: Record<string, StatKey> = {

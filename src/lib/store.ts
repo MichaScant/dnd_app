@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { deletePortrait } from "./portraitStore";
+import { evalFormula } from "./formula";
 import {
   AdvantageEntry,
   Character,
@@ -688,10 +689,44 @@ export const equippedGearEffects = (c: Character): Effect[] => {
  * plus equipped gear. Concentration and the "active effects" tally stay on
  * `c.effects` alone — gear isn't a buff.
  */
-export const activeEffects = (c: Character): Effect[] => [
-  ...c.effects,
-  ...equippedGearEffects(c),
-];
+/** Variables a modifier formula can reference: base ability SCORES (not the
+ *  buffed ones — using base avoids a formula feeding back into the stat it
+ *  modifies), their ability modifiers (…mod), plus level and proficiency. */
+const modifierVars = (c: Character): Record<string, number> => ({
+  level: c.level || 1,
+  pb: c.proficiencyBonus,
+  str: c.stats.str,
+  dex: c.stats.dex,
+  con: c.stats.con,
+  int: c.stats.int,
+  wis: c.stats.wis,
+  cha: c.stats.cha,
+  strmod: modifier(c.stats.str),
+  dexmod: modifier(c.stats.dex),
+  conmod: modifier(c.stats.con),
+  intmod: modifier(c.stats.int),
+  wismod: modifier(c.stats.wis),
+  chamod: modifier(c.stats.cha),
+});
+
+/** All effects acting on the character (buffs/debuffs + equipped gear), with any
+ *  formula-driven modifiers resolved to concrete numeric deltas up front — so
+ *  every consumer below just reads `delta` and needs no formula awareness. */
+export const activeEffects = (c: Character): Effect[] => {
+  const vars = modifierVars(c);
+  const resolve = (e: Effect): Effect =>
+    e.modifiers.some((m) => m.formula)
+      ? {
+          ...e,
+          modifiers: e.modifiers.map((m) =>
+            m.formula
+              ? { ...m, delta: evalFormula(m.formula, vars) ?? 0, formula: undefined }
+              : m,
+          ),
+        }
+      : e;
+  return [...c.effects, ...equippedGearEffects(c)].map(resolve);
+};
 
 /** Visit every modifier on every active effect (shared by the sum/mult family
  *  below so the double-loop lives in one place). */

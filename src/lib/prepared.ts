@@ -1,4 +1,5 @@
 import { Character, Stats, StatKey, modifier } from "@/lib/types";
+import { evalFormula } from "@/lib/formula";
 
 // Standard 5e preparing casters: ability + class level (full) or half level
 // (half-casters). Known casters (Bard/Sorcerer/Ranger/Warlock) don't prepare.
@@ -87,30 +88,14 @@ export function preparedVars(
 }
 
 /**
- * Evaluate a user's prepared-spells formula (e.g. "wis + level", "floor(int/2)+5").
- * Variables are substituted with numbers; only arithmetic + floor/ceil/round/
- * min/max survive, so the resulting expression is safe. Returns null if invalid.
+ * Evaluate a user's prepared-spells formula (e.g. "wis + level", "floor(int/2)+5")
+ * using the shared evaluator, then clamp to a non-negative whole number of
+ * prepared spells. Returns null if the formula is invalid.
  */
 export function evalPreparedFormula(
   formula: string,
   vars: Record<string, number>,
 ): number | null {
-  if (!formula.trim()) return null;
-  let expr = ` ${formula.toLowerCase()} `;
-  for (const [k, v] of Object.entries(vars)) {
-    expr = expr.replace(new RegExp(`\\b${k}\\b`, "g"), `(${v})`);
-  }
-  expr = expr.replace(/\b(floor|ceil|round|min|max)\b/g, "Math.$1");
-  // After substitution only numbers, operators, parens and Math.* may remain.
-  const stripped = expr.replace(/Math\.(floor|ceil|round|min|max)/g, "");
-  if (!/^[\d\s+\-*/().,]*$/.test(stripped)) return null;
-  try {
-    const fn = new Function(`"use strict"; return (${expr});`);
-    const val = fn();
-    return typeof val === "number" && isFinite(val)
-      ? Math.max(0, Math.round(val))
-      : null;
-  } catch {
-    return null;
-  }
+  const val = evalFormula(formula, vars);
+  return val === null ? null : Math.max(0, Math.round(val));
 }
