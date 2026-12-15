@@ -525,8 +525,6 @@ export function SpellsTab({ c }: { c: Character }) {
             </CollapsibleCard>
           )}
 
-          {/* Prepared spells, grouped by level with that level's spell slots
-              shown inline right above the spells they'd be cast with. */}
           <CollapsibleCard
             storageId="prepared"
             className="grimoire-card p-5"

@@ -237,7 +237,6 @@ export function ModifierEditor({
                     }
                   />
                 ))}
-              {/* ƒ toggles this amount between a fixed number and a formula. */}
               {target !== "advantage" && (
                 <button
                   type="button"

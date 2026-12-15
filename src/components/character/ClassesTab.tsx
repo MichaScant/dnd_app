@@ -40,8 +40,6 @@ export function ClassesTab({ c }: { c: Character }) {
     setForm({ name: "", description: "", hitDie: "d8", primaryStat: "str" });
   };
 
-  // Selectable classes: the standard SRD classes plus any homebrew classes the
-  // user has forged on this sheet.
   const classOptions = [
     ...CLASS_NAMES,
     ...c.classes
@@ -55,7 +53,6 @@ export function ClassesTab({ c }: { c: Character }) {
       c.levelTable.map((r, idx) => (idx === i ? { ...r, ...patch } : r)),
     );
 
-  // Each row is one class at a chosen level; new rows start blank at level 1.
   const addRow = () =>
     setLevelTable(c.id, [...c.levelTable, { className: "", level: 1 }]);
   const removeRow = (i: number) => {

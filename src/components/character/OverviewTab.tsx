@@ -335,22 +335,11 @@ export function OverviewTab({ c }: { c: Character }) {
         </div>
       </CollapsibleCard>
 
-      {/* Spellcasting: Save DC & attack */}
       <SpellcastingCard c={c} />
-
-      {/* What's currently affecting the character */}
       <ActiveEffectsCard c={c} />
-
-      {/* Speed: base + modifier calculator */}
       <SpeedCard c={c} speedPenalty={speedPenalty} />
-
-      {/* Jump distance */}
       <JumpCard c={c} />
-
-      {/* Custom campaign resources (mana, ki, …) */}
       <ResourcesCard c={c} />
-
-      {/* Advantage / disadvantage tracker */}
       <AdvantageCard c={c} />
 
       {/* Saving Throws + Skills */}
