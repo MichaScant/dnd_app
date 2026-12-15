@@ -246,7 +246,9 @@ export function ModifierEditor({
                       : "Use a formula (vars: str, dex, con, int, wis, cha, level, pb; +mod e.g. intmod)"
                   }
                   onClick={() =>
-                    updateMod(i, { formula: m.formula != null ? undefined : "" })
+                    updateMod(i, {
+                      formula: m.formula != null ? undefined : "",
+                    })
                   }
                   className={`h-9 px-2 rounded-md border text-sm italic shrink-0 ${
                     m.formula != null
