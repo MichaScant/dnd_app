@@ -17,6 +17,8 @@ import {
 } from "@/components/character/ConcentrationDialog";
 import { SrdSpellPicker } from "@/components/character/SrdSpellPicker";
 import { groupByLevel, levelLabel } from "@/lib/srd-spells";
+import { classSpellSlots } from "@/lib/classes";
+import { classLevels } from "@/lib/prepared";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { SELECT_CLASS } from "@/components/character/FormField";
@@ -36,6 +38,7 @@ export function SpellsTab({ c }: { c: Character }) {
     addAdvantagesForEffect,
     addJumpModifiersForEffect,
     addSpellSlotTier,
+    ensureSlotTier,
     updateSpellSlotTier,
     removeSpellSlotTier,
     updateResource,
@@ -49,6 +52,8 @@ export function SpellsTab({ c }: { c: Character }) {
   const spellSlots = Array.isArray(c.spellSlots) ? c.spellSlots : [];
   // Active buffs/debuffs + gear, used to floor slot totals at the granted amount.
   const allEffects = activeEffects(c);
+  // Spellcasting class -> its level from the leveling track (drives auto slots).
+  const casterLevels = new Map(classLevels(c).map((x) => [x.name, x.level]));
 
   // If a buff grants slots at a level with no pool yet, add one automatically so
   // the granted (floored) slots show up and can be spent. Guarded, so it only
@@ -60,6 +65,16 @@ export function SpellsTab({ c }: { c: Character }) {
         !spellSlots.some((t) => t.level === lvl)
       ) {
         addSpellSlotTier(c.id, lvl);
+      }
+    }
+  });
+
+  // Auto-provision a typed pool for every spell level a spellcasting class in
+  // the leveling track grants (its totals are floored in below). Idempotent.
+  useEffect(() => {
+    for (const { name, level } of classLevels(c)) {
+      for (const sp of Object.keys(classSpellSlots(name, level))) {
+        ensureSlotTier(c.id, Number(sp), name);
       }
     }
   });
@@ -331,20 +346,34 @@ export function SpellsTab({ c }: { c: Character }) {
     const granted = grantedSlots(allEffects, lvl);
     return (
       <div className="space-y-2">
-        {tiers.map((t, idx) => (
-          <SpellSlotTracker
-            key={t.id}
-            level={lvl}
-            total={t.total}
-            used={t.used}
-            type={t.type ?? ""}
-            minTotal={idx === 0 ? granted : 0}
-            onChangeTotal={(n) => updateSpellSlotTier(c.id, t.id, { total: n })}
-            onChangeUsed={(n) => updateSpellSlotTier(c.id, t.id, { used: n })}
-            onChangeType={(ty) => updateSpellSlotTier(c.id, t.id, { type: ty })}
-            onRemove={() => removeSpellSlotTier(c.id, t.id)}
-          />
-        ))}
+        {tiers.map((t, idx) => {
+          // Floor = whatever a matching spellcasting class grants at this spell
+          // level, and (for the first pool) any buff grant. Auto-fills but lets
+          // the user add more; it can't be dropped below.
+          const classFloor = casterLevels.has(t.type ?? "")
+            ? (classSpellSlots(t.type ?? "", casterLevels.get(t.type ?? "")!)[
+                lvl
+              ] ?? 0)
+            : 0;
+          return (
+            <SpellSlotTracker
+              key={t.id}
+              level={lvl}
+              total={t.total}
+              used={t.used}
+              type={t.type ?? ""}
+              minTotal={Math.max(classFloor, idx === 0 ? granted : 0)}
+              onChangeTotal={(n) =>
+                updateSpellSlotTier(c.id, t.id, { total: n })
+              }
+              onChangeUsed={(n) => updateSpellSlotTier(c.id, t.id, { used: n })}
+              onChangeType={(ty) =>
+                updateSpellSlotTier(c.id, t.id, { type: ty })
+              }
+              onRemove={() => removeSpellSlotTier(c.id, t.id)}
+            />
+          );
+        })}
         <button
           type="button"
           onClick={() => addSpellSlotTier(c.id, lvl)}

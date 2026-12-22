@@ -1,5 +1,6 @@
 import raw from "@/data/class-features.json";
 import subRaw from "@/data/subclass-features.json";
+import slotRaw from "@/data/class-slots.json";
 
 /**
  * Feature-by-level data for the standard 5e classes, from the SRD (via the
@@ -16,6 +17,35 @@ export const CUSTOM_CLASS = "Custom";
 /** Features unlocked at `level` for a standard class ("" when none/unknown). */
 export const featuresAtLevel = (className: string, level: number): string =>
   CLASS_FEATURES[className]?.[String(level)] ?? "";
+
+// className -> { classLevel -> { spellLevel -> slot count } }. Full casters,
+// half-casters (Paladin/Ranger), and Warlock pact magic. Non-casters absent.
+const CLASS_SLOTS = slotRaw as Record<
+  string,
+  Record<string, Record<string, number>>
+>;
+
+/** Spell slots a spellcasting class grants at `classLevel`, as
+ *  { spellLevel: count }. Empty object for non-casters or levels with none. */
+export const classSpellSlots = (
+  className: string,
+  classLevel: number,
+): Record<number, number> => {
+  const byLevel = CLASS_SLOTS[className];
+  if (!byLevel) return {};
+  // The highest table row at or below this class level (0 = none apply yet).
+  const key = Math.max(
+    0,
+    ...Object.keys(byLevel)
+      .map(Number)
+      .filter((n) => n <= classLevel),
+  );
+  const row = byLevel[String(key)];
+  if (!row) return {};
+  const out: Record<number, number> = {};
+  for (const [sp, n] of Object.entries(row)) out[Number(sp)] = n;
+  return out;
+};
 
 interface SubclassInfo {
   /** Class level at which this class picks its subclass. */

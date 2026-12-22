@@ -58,6 +58,7 @@ interface State {
   removeSpell: (id: string, sid: string) => void;
   updateSpell: (id: string, sid: string, patch: Partial<HomebrewSpell>) => void;
   addSpellSlotTier: (id: string, level: number) => void;
+  ensureSlotTier: (id: string, level: number, type: string) => void;
   updateSpellSlotTier: (
     id: string,
     tierId: string,
@@ -367,6 +368,24 @@ export const useStore = create<State>()(
               { id: crypto.randomUUID(), level, total: 0, used: 0, type: "" },
             ],
           })),
+        })),
+      // Add a typed slot pool at a level only if one of that (level, type)
+      // doesn't already exist — used to auto-provision class-granted slots.
+      ensureSlotTier: (id, level, type) =>
+        set((st) => ({
+          characters: patchChar(st.characters, id, (c) =>
+            (c.spellSlots ?? []).some(
+              (t) => t.level === level && t.type === type,
+            )
+              ? c
+              : {
+                  ...c,
+                  spellSlots: [
+                    ...(c.spellSlots ?? []),
+                    { id: crypto.randomUUID(), level, total: 0, used: 0, type },
+                  ],
+                },
+          ),
         })),
       updateSpellSlotTier: (id, tierId, patch) =>
         set((st) => ({
@@ -720,7 +739,11 @@ export const activeEffects = (c: Character): Effect[] => {
           ...e,
           modifiers: e.modifiers.map((m) =>
             m.formula
-              ? { ...m, delta: evalFormula(m.formula, vars) ?? 0, formula: undefined }
+              ? {
+                  ...m,
+                  delta: evalFormula(m.formula, vars) ?? 0,
+                  formula: undefined,
+                }
               : m,
           ),
         }
