@@ -25,6 +25,7 @@ export function SpellSlotTracker({
   used,
   type,
   minTotal = 0,
+  auto = false,
   onChangeTotal,
   onChangeUsed,
   onChangeType,
@@ -35,6 +36,7 @@ export function SpellSlotTracker({
   used: number;
   type: string;
   minTotal?: number; // floor on the total — slots guaranteed by active buffs
+  auto?: boolean; // class-granted pool: total & type are managed, not editable
   onChangeTotal: (total: number) => void;
   onChangeUsed: (used: number) => void;
   onChangeType: (type: string) => void;
@@ -62,28 +64,34 @@ export function SpellSlotTracker({
   return (
     <div className="flex items-center flex-wrap gap-x-3 gap-y-2 rounded-md border border-border bg-background/40 px-3 py-2">
       <div className="flex items-center gap-1.5">
-        <select
-          className={CLASS_SELECT}
-          value={customMode ? "Custom" : type}
-          onChange={(e) => selectClass(e.target.value)}
-          aria-label={`${ordinal(level)}-level slot class`}
-        >
-          <option value="">— type —</option>
-          {SRD_CLASSES.map((name) => (
-            <option key={name} value={name}>
-              {name}
-            </option>
-          ))}
-          <option value="Custom">Custom…</option>
-        </select>
-        {customMode && (
-          <Input
-            value={type}
-            onChange={(e) => onChangeType(e.target.value)}
-            placeholder="Class"
-            className="h-7 w-24"
-            aria-label="Custom caster class"
-          />
+        {auto ? (
+          <span className="text-xs font-display text-primary">{type}</span>
+        ) : (
+          <>
+            <select
+              className={CLASS_SELECT}
+              value={customMode ? "Custom" : type}
+              onChange={(e) => selectClass(e.target.value)}
+              aria-label={`${ordinal(level)}-level slot class`}
+            >
+              <option value="">— type —</option>
+              {SRD_CLASSES.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+              <option value="Custom">Custom…</option>
+            </select>
+            {customMode && (
+              <Input
+                value={type}
+                onChange={(e) => onChangeType(e.target.value)}
+                placeholder="Class"
+                className="h-7 w-24"
+                aria-label="Custom caster class"
+              />
+            )}
+          </>
         )}
         <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
           {ordinal(level)}-level slots
@@ -126,16 +134,22 @@ export function SpellSlotTracker({
 
       <label className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-muted-foreground ml-auto">
         Total
-        <Input
-          type="number"
-          min={minTotal}
-          value={effectiveTotal}
-          onChange={(e) =>
-            onChangeTotal(Math.max(minTotal, +e.target.value || 0))
-          }
-          className="h-7 w-14 text-center"
-          aria-label={`${ordinal(level)}-level slot total`}
-        />
+        {auto ? (
+          <span className="font-display tabular-nums text-foreground">
+            {effectiveTotal}
+          </span>
+        ) : (
+          <Input
+            type="number"
+            min={minTotal}
+            value={effectiveTotal}
+            onChange={(e) =>
+              onChangeTotal(Math.max(minTotal, +e.target.value || 0))
+            }
+            className="h-7 w-14 text-center"
+            aria-label={`${ordinal(level)}-level slot total`}
+          />
+        )}
       </label>
 
       {used > 0 && (
@@ -149,8 +163,8 @@ export function SpellSlotTracker({
         </button>
       )}
 
-      {/* A buff-floored pool can't be removed while the buff is active. */}
-      {minTotal === 0 && (
+      {/* Buff-floored and class-granted pools are managed, not hand-removable. */}
+      {minTotal === 0 && !auto && (
         <button
           type="button"
           onClick={onRemove}

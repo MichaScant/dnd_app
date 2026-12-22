@@ -17,7 +17,7 @@ import {
 } from "@/components/character/ConcentrationDialog";
 import { SrdSpellPicker } from "@/components/character/SrdSpellPicker";
 import { groupByLevel, levelLabel } from "@/lib/srd-spells";
-import { classSpellSlots } from "@/lib/classes";
+import { multiclassSlots } from "@/lib/classes";
 import { classLevels } from "@/lib/prepared";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -38,7 +38,7 @@ export function SpellsTab({ c }: { c: Character }) {
     addAdvantagesForEffect,
     addJumpModifiersForEffect,
     addSpellSlotTier,
-    ensureSlotTier,
+    syncClassSlots,
     updateSpellSlotTier,
     removeSpellSlotTier,
     updateResource,
@@ -52,29 +52,23 @@ export function SpellsTab({ c }: { c: Character }) {
   const spellSlots = Array.isArray(c.spellSlots) ? c.spellSlots : [];
   // Active buffs/debuffs + gear, used to floor slot totals at the granted amount.
   const allEffects = activeEffects(c);
-  // Spellcasting class -> its level from the leveling track (drives auto slots).
-  const casterLevels = new Map(classLevels(c).map((x) => [x.name, x.level]));
 
-  // If a buff grants slots at a level with no pool yet, add one automatically so
-  // the granted (floored) slots show up and can be spent. Guarded, so it only
-  // fires once per level and settles immediately.
+  // Keep class-granted slot pools in sync with the leveling track (5e multiclass
+  // rules): pools are created, resized, and removed as levels change — so a
+  // downgraded or removed class drops its slots too.
+  useEffect(() => {
+    syncClassSlots(c.id, multiclassSlots(classLevels(c)));
+  });
+
+  // If a buff grants slots at a level with no hand-made pool yet, add one so the
+  // granted (floored) slots show up and can be spent. Guarded; settles at once.
   useEffect(() => {
     for (let lvl = 1; lvl <= 9; lvl++) {
       if (
         grantedSlots(allEffects, lvl) > 0 &&
-        !spellSlots.some((t) => t.level === lvl)
+        !spellSlots.some((t) => t.level === lvl && !t.auto)
       ) {
         addSpellSlotTier(c.id, lvl);
-      }
-    }
-  });
-
-  // Auto-provision a typed pool for every spell level a spellcasting class in
-  // the leveling track grants (its totals are floored in below). Idempotent.
-  useEffect(() => {
-    for (const { name, level } of classLevels(c)) {
-      for (const sp of Object.keys(classSpellSlots(name, level))) {
-        ensureSlotTier(c.id, Number(sp), name);
       }
     }
   });
@@ -344,17 +338,14 @@ export function SpellsTab({ c }: { c: Character }) {
   const renderSlots = (lvl: number) => {
     const tiers = spellSlots.filter((t) => t.level === lvl);
     const granted = grantedSlots(allEffects, lvl);
+    // The buff-grant floor applies to the first hand-made pool at this level
+    // (class pools carry their own synced totals).
+    let buffFloored = false;
     return (
       <div className="space-y-2">
-        {tiers.map((t, idx) => {
-          // Floor = whatever a matching spellcasting class grants at this spell
-          // level, and (for the first pool) any buff grant. Auto-fills but lets
-          // the user add more; it can't be dropped below.
-          const classFloor = casterLevels.has(t.type ?? "")
-            ? (classSpellSlots(t.type ?? "", casterLevels.get(t.type ?? "")!)[
-                lvl
-              ] ?? 0)
-            : 0;
+        {tiers.map((t) => {
+          const takesBuffFloor = !t.auto && !buffFloored;
+          if (takesBuffFloor) buffFloored = true;
           return (
             <SpellSlotTracker
               key={t.id}
@@ -362,7 +353,8 @@ export function SpellsTab({ c }: { c: Character }) {
               total={t.total}
               used={t.used}
               type={t.type ?? ""}
-              minTotal={Math.max(classFloor, idx === 0 ? granted : 0)}
+              auto={t.auto}
+              minTotal={takesBuffFloor ? granted : 0}
               onChangeTotal={(n) =>
                 updateSpellSlotTier(c.id, t.id, { total: n })
               }

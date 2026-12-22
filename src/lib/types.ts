@@ -108,6 +108,7 @@ export interface SpellSlotTier {
   total: number;
   used: number;
   type?: string; // caster class the slots belong to, e.g. "Wizard" (optional)
+  auto?: boolean; // provisioned & kept in sync from the leveling track (not hand-edited)
 }
 
 /** Which equipment slot an item fits (undefined = not slot-equippable). */

@@ -47,6 +47,47 @@ export const classSpellSlots = (
   return out;
 };
 
+const FULL_CASTERS = new Set(["Bard", "Cleric", "Druid", "Sorcerer", "Wizard"]);
+const HALF_CASTERS = new Set(["Paladin", "Ranger"]);
+
+/**
+ * Spell-slot pools granted by a set of class levels, following 5e multiclass
+ * rules: a single caster uses its own class table; multiple casters share ONE
+ * pool sized by combined caster level (full levels + half levels ÷2) via the
+ * full-caster table; Warlock pact magic is always a separate pool.
+ */
+export const multiclassSlots = (
+  levels: { name: string; level: number }[],
+): { level: number; type: string; total: number }[] => {
+  const out: { level: number; type: string; total: number }[] = [];
+  const push = (type: string, slots: Record<number, number>) => {
+    for (const [sp, n] of Object.entries(slots))
+      out.push({ level: Number(sp), type, total: n });
+  };
+
+  const nonWarlock = levels.filter(
+    (x) => FULL_CASTERS.has(x.name) || HALF_CASTERS.has(x.name),
+  );
+  if (nonWarlock.length === 1) {
+    const { name, level } = nonWarlock[0];
+    push(name, classSpellSlots(name, level)); // single class → its own table
+  } else if (nonWarlock.length > 1) {
+    const combined = nonWarlock.reduce(
+      (sum, { name, level }) =>
+        sum + (FULL_CASTERS.has(name) ? level : Math.floor(level / 2)),
+      0,
+    );
+    // Full-caster table doubles as the multiclass spellcaster table.
+    push("Multiclass", classSpellSlots("Wizard", combined));
+  }
+
+  const warlock = levels.find((x) => x.name === "Warlock");
+  if (warlock)
+    push("Warlock (Pact)", classSpellSlots("Warlock", warlock.level));
+
+  return out;
+};
+
 interface SubclassInfo {
   /** Class level at which this class picks its subclass. */
   level: number;

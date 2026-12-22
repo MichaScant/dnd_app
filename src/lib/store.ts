@@ -58,7 +58,10 @@ interface State {
   removeSpell: (id: string, sid: string) => void;
   updateSpell: (id: string, sid: string, patch: Partial<HomebrewSpell>) => void;
   addSpellSlotTier: (id: string, level: number) => void;
-  ensureSlotTier: (id: string, level: number, type: string) => void;
+  syncClassSlots: (
+    id: string,
+    desired: { level: number; type: string; total: number }[],
+  ) => void;
   updateSpellSlotTier: (
     id: string,
     tierId: string,
@@ -369,24 +372,42 @@ export const useStore = create<State>()(
             ],
           })),
         })),
-      // Add a typed slot pool at a level only if one of that (level, type)
-      // doesn't already exist — used to auto-provision class-granted slots.
-      ensureSlotTier: (id, level, type) =>
-        set((st) => ({
-          characters: patchChar(st.characters, id, (c) =>
-            (c.spellSlots ?? []).some(
-              (t) => t.level === level && t.type === type,
-            )
-              ? c
-              : {
-                  ...c,
-                  spellSlots: [
-                    ...(c.spellSlots ?? []),
-                    { id: crypto.randomUUID(), level, total: 0, used: 0, type },
-                  ],
-                },
-          ),
-        })),
+      // Reconcile the auto-managed (class-granted) slot pools to `desired`:
+      // keep hand-made pools untouched, create/resize/remove auto pools to
+      // match, and carry each pool's `used` across (clamped to the new total).
+      // Returns the character unchanged when nothing differs (avoids a loop,
+      // since this runs from a render effect).
+      syncClassSlots: (id, desired) =>
+        set((st) => {
+          const char = st.characters.find((c) => c.id === id);
+          if (!char) return st;
+          const manual = (char.spellSlots ?? []).filter((t) => !t.auto);
+          const prevAuto = (char.spellSlots ?? []).filter((t) => t.auto);
+          const nextAuto = desired.map((d) => {
+            const prev = prevAuto.find(
+              (t) => t.type === d.type && t.level === d.level,
+            );
+            return {
+              id: prev?.id ?? crypto.randomUUID(),
+              level: d.level,
+              total: d.total,
+              used: Math.min(prev?.used ?? 0, d.total),
+              type: d.type,
+              auto: true,
+            };
+          });
+          const next = [...manual, ...nextAuto];
+          // Nothing changed → return the SAME state object so Zustand skips the
+          // update and the render-effect that calls this doesn't loop.
+          if (JSON.stringify(char.spellSlots ?? []) === JSON.stringify(next))
+            return st;
+          return {
+            characters: patchChar(st.characters, id, (c) => ({
+              ...c,
+              spellSlots: next,
+            })),
+          };
+        }),
       updateSpellSlotTier: (id, tierId, patch) =>
         set((st) => ({
           characters: patchChar(st.characters, id, (c) => ({
