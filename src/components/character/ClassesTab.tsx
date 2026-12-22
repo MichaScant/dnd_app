@@ -25,6 +25,90 @@ import { SELECT_BASE, SELECT_CLASS } from "@/components/character/FormField";
 
 const ROW_SELECT = `h-8 w-full ${SELECT_BASE} px-2 text-sm`;
 
+/** The "Features unlocked" cell for a class row: the subclass picker (once the
+ *  choice level is reached) and, by default, only the features gained at the
+ *  CURRENT level — earlier levels collapse behind a toggle so long progressions
+ *  stay compact. */
+function LevelFeatures({
+  className,
+  level,
+  subclass,
+  onSubclassChange,
+}: {
+  className: string;
+  level: number;
+  subclass: string;
+  onSubclassChange: (v: string) => void;
+}) {
+  const [showAll, setShowAll] = useState(false);
+  const info = className ? subclassInfo(className) : undefined;
+  const opts = info ? subclassOptions(className) : [];
+
+  // One merged line per level: base-class features + chosen-subclass features.
+  const byLevel = new Map<number, string[]>();
+  const add = (n: number, f: string) => {
+    if (f) byLevel.set(n, [...(byLevel.get(n) ?? []), f]);
+  };
+  for (let n = 1; n <= level; n++) add(n, featuresAtLevel(className, n));
+  if (info && opts.includes(subclass))
+    for (let n = info.level; n <= level; n++)
+      add(n, subclassFeaturesAt(className, subclass, n));
+
+  const lines = [...byLevel.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([n, fs]) => ({ n, f: fs.join(", ") }));
+  const current = lines.filter((l) => l.n === level);
+  const earlier = lines.filter((l) => l.n < level);
+
+  const line = ({ n, f }: { n: number; f: string }) => (
+    <div key={n}>
+      <span className="text-muted-foreground tabular-nums mr-1">L{n}</span>
+      {f}
+    </div>
+  );
+
+  return (
+    <div className="space-y-1 text-xs">
+      {info && level >= info.level && (
+        <PickOrType
+          options={opts}
+          value={subclass}
+          onChange={onSubclassChange}
+          placeholder={`Choose ${info.label}…`}
+          customPlaceholder="Subclass name"
+          selectClassName={`${SELECT_BASE} h-7 w-full px-2 text-xs`}
+          inputClassName="h-7"
+        />
+      )}
+      {current.length > 0 ? (
+        current.map(line)
+      ) : lines.length === 0 && !info ? (
+        <span className="text-muted-foreground">—</span>
+      ) : (
+        <span className="text-muted-foreground">
+          No new features at level {level}
+        </span>
+      )}
+      {earlier.length > 0 && (
+        <>
+          <button
+            type="button"
+            onClick={() => setShowAll((v) => !v)}
+            className="text-[11px] text-muted-foreground hover:text-primary"
+          >
+            {showAll
+              ? "▾ Hide earlier levels"
+              : `▸ Show earlier levels (${earlier.length})`}
+          </button>
+          {showAll && (
+            <div className="space-y-1 opacity-80">{earlier.map(line)}</div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
 export function ClassesTab({ c }: { c: Character }) {
   const { addClass, removeClass, setLevelTable, update } = useStore();
   const [form, setForm] = useState({
@@ -46,6 +130,10 @@ export function ClassesTab({ c }: { c: Character }) {
       .map((cl) => cl.name)
       .filter((n) => n && !CLASS_NAMES.includes(n)),
   ];
+  // Classes already placed in the track — each can only be taken once.
+  const usedClasses = new Set(
+    c.levelTable.map((r) => r.className).filter(Boolean),
+  );
 
   const updateRow = (i: number, patch: Partial<LevelEntry>) =>
     setLevelTable(
@@ -65,68 +153,6 @@ export function ClassesTab({ c }: { c: Character }) {
   // Subclass chosen per class (className -> subclass), stored on the character.
   const setSubclass = (cls: string, value: string) =>
     update(c.id, { subclasses: { ...(c.subclasses ?? {}), [cls]: value } });
-
-  // Everything a class row shows under "Features": the base-class features at
-  // every level up to this one, then (once the subclass level is reached) the
-  // subclass picker and its features across levels.
-  const renderFeatures = (r: LevelEntry) => {
-    const info = r.className ? subclassInfo(r.className) : undefined;
-    const baseLines: { n: number; f: string }[] = [];
-    for (let n = 1; n <= r.level; n++) {
-      const f = featuresAtLevel(r.className, n);
-      if (f) baseLines.push({ n, f });
-    }
-    const chosen = c.subclasses?.[r.className] ?? "";
-    const opts = info ? subclassOptions(r.className) : [];
-    // Subclass features only exist for a known (non-custom) subclass choice.
-    const subLines: { n: number; f: string }[] = [];
-    if (info && opts.includes(chosen)) {
-      for (let n = info.level; n <= r.level; n++) {
-        const f = subclassFeaturesAt(r.className, chosen, n);
-        if (f) subLines.push({ n, f });
-      }
-    }
-    return (
-      <div className="space-y-1 text-xs">
-        {baseLines.length === 0 && !info ? (
-          <span className="text-muted-foreground">—</span>
-        ) : (
-          baseLines.map(({ n, f }) => (
-            <div key={n}>
-              <span className="text-muted-foreground tabular-nums mr-1">
-                L{n}
-              </span>
-              {f}
-            </div>
-          ))
-        )}
-        {info && r.level >= info.level && (
-          <div className="rounded-md border border-primary/30 bg-primary/5 p-2 space-y-1 mt-1">
-            <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
-              {info.label}
-            </div>
-            <PickOrType
-              options={opts}
-              value={chosen}
-              onChange={(v) => setSubclass(r.className, v)}
-              placeholder={`Choose ${info.label}…`}
-              customPlaceholder="Subclass name"
-              selectClassName={`${SELECT_BASE} h-7 w-full px-2 text-xs`}
-              inputClassName="h-7"
-            />
-            {subLines.map(({ n, f }) => (
-              <div key={n} className="text-foreground">
-                <span className="text-muted-foreground tabular-nums mr-1">
-                  L{n}
-                </span>
-                {f}
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    );
-  };
 
   return (
     <div className="space-y-6">
@@ -268,7 +294,9 @@ export function ClassesTab({ c }: { c: Character }) {
                     <tr key={i} className="border-b border-border/60 align-top">
                       <td className="py-1.5 px-1">
                         <PickOrType
-                          options={classOptions}
+                          options={classOptions.filter(
+                            (n) => n === r.className || !usedClasses.has(n),
+                          )}
                           value={r.className}
                           onChange={(v) => updateRow(i, { className: v })}
                           placeholder="Select…"
@@ -303,7 +331,14 @@ export function ClassesTab({ c }: { c: Character }) {
                           </button>
                         </div>
                       </td>
-                      <td className="py-1.5 px-1">{renderFeatures(r)}</td>
+                      <td className="py-1.5 px-1">
+                        <LevelFeatures
+                          className={r.className}
+                          level={r.level}
+                          subclass={c.subclasses?.[r.className] ?? ""}
+                          onSubclassChange={(v) => setSubclass(r.className, v)}
+                        />
+                      </td>
                       <td className="py-1.5 px-1">
                         <button
                           onClick={() => removeRow(i)}
