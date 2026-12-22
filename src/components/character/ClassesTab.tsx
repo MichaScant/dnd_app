@@ -277,17 +277,31 @@ export function ClassesTab({ c }: { c: Character }) {
                         />
                       </td>
                       <td className="py-1.5 px-1">
-                        <Input
-                          type="number"
-                          min={1}
-                          value={r.level}
-                          onChange={(e) =>
-                            updateRow(i, {
-                              level: Math.max(1, +e.target.value || 1),
-                            })
-                          }
-                          className="h-8 w-16"
-                        />
+                        {/* Level isn't typed — step it as you gain/undo levels. */}
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateRow(i, { level: Math.max(1, r.level - 1) })
+                            }
+                            className="h-6 w-6 rounded border border-border text-muted-foreground hover:text-primary disabled:opacity-40"
+                            disabled={r.level <= 1}
+                            aria-label="Remove a level"
+                          >
+                            −
+                          </button>
+                          <span className="w-6 text-center font-display tabular-nums">
+                            {r.level}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => updateRow(i, { level: r.level + 1 })}
+                            className="h-6 w-6 rounded border border-border text-muted-foreground hover:text-primary"
+                            aria-label="Level up"
+                          >
+                            +
+                          </button>
+                        </div>
                       </td>
                       <td className="py-1.5 px-1">{renderFeatures(r)}</td>
                       <td className="py-1.5 px-1">
