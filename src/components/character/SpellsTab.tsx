@@ -55,9 +55,19 @@ export function SpellsTab({ c }: { c: Character }) {
 
   // Keep class-granted slot pools in sync with the leveling track (5e multiclass
   // rules): pools are created, resized, and removed as levels change — so a
-  // downgraded or removed class drops its slots too.
+  // downgraded or removed class drops its slots too. A negative spell-slot grant
+  // (a debuff) shrinks the class pool — the only way to take these away by hand,
+  // since class pools can't be removed in the UI. Positive buffs stay their own
+  // pool (handled below), so only the debuff portion is folded in here.
   useEffect(() => {
-    syncClassSlots(c.id, multiclassSlots(classLevels(c)));
+    const desired = multiclassSlots(classLevels(c)).map((p) => ({
+      ...p,
+      total: Math.max(
+        0,
+        p.total + Math.min(0, grantedSlots(allEffects, p.level)),
+      ),
+    }));
+    syncClassSlots(c.id, desired);
   });
 
   // If a buff grants slots at a level with no hand-made pool yet, add one so the
